@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>失物招领管理</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+            background: #f1f5f9; color: #1f2937; padding: 24px; min-height: 100vh;
+        }
+        .wrap { max-width: 1280px; margin: 0 auto; }
+        header { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; justify-content: space-between; margin-bottom: 18px; }
+        h1 { font-size: 26px; letter-spacing: 1px; }
+        h2 { font-size: 18px; margin-bottom: 12px; }
+        .sub { margin-top: 6px; color: #64748b; font-size: 13px; }
+        .refresh {
+            border: 0; border-radius: 10px; background: #4a90e2; color: #fff;
+            font-size: 14px; padding: 10px 22px; cursor: pointer;
+        }
+        .refresh:hover { background: #357abd; }
+        section { margin-bottom: 22px; }
+        .panel {
+            background: #fff; border-radius: 14px; padding: 18px;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, .08);
+        }
+        .stats { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+        .stat { background: #fff; border-radius: 12px; padding: 10px 18px; box-shadow: 0 1px 3px rgba(15,23,42,.08); min-width: 96px; }
+        .stat span { display: block; color: #64748b; font-size: 12px; margin-bottom: 4px; }
+        .stat b { font-size: 20px; }
+
+        .term-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 14px; }
+        .term { border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; }
+        .term-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+        .term-name { font-weight: 700; font-size: 16px; }
+        .badge { border-radius: 999px; padding: 2px 10px; font-size: 12px; color: #fff; display: inline-block; }
+        .badge.online { background: #22c55e; }
+        .badge.offline { background: #94a3b8; }
+        .term-meta { color: #64748b; font-size: 12px; margin-bottom: 10px; line-height: 1.6; }
+        .lockers { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+        .locker .door { display: block; font-size: 12px; margin-top: 2px; }
+        .locker.door-open { background: #fff7ed; border-color: #fdba74; color: #b45309; }
+        .locker.door-open .tag, .locker.door-open b { color: #b45309; }
+        .locker.door-closed.door-offline { opacity: .65; }
+        .term-meta .stale { color: #b45309; }
+        .locker {
+            border: 1px solid #cbd5e1; border-radius: 10px; padding: 8px 6px; background: #f8fafc;
+            font-size: 12px; cursor: pointer; text-align: center; transition: .15s;
+        }
+        .locker:hover { border-color: #4a90e2; background: #eef6ff; }
+        .locker b { display: block; font-size: 14px; margin-bottom: 2px; }
+        .locker.occupied { background: #dcfce7; border-color: #86efac; }
+        .locker .tag { color: #64748b; }
+        .locker.occupied .tag { color: #15803d; }
+        .locker[disabled] { opacity: .5; cursor: not-allowed; }
+
+        .face-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+        .face-form input[type=text] { padding: 10px 14px; border: 1px solid #d1d5db; border-radius: 10px; font-size: 14px; min-width: 160px; }
+        .face-form input[type=file] { font-size: 13px; }
+        .btn { border: 0; border-radius: 10px; background: #4a90e2; color: #fff; font-size: 14px; padding: 10px 18px; cursor: pointer; }
+        .btn:disabled { opacity: .6; cursor: not-allowed; }
+        .btn.gray { background: #94a3b8; }
+        .btn.red { background: #ef4444; padding: 6px 12px; font-size: 12px; }
+        .faces { display: flex; flex-wrap: wrap; gap: 10px; }
+        .face-item { border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px 12px; font-size: 13px; display: flex; align-items: center; gap: 10px; }
+        .hint { font-size: 12px; color: #64748b; }
+        .hint.err { color: #dc2626; }
+        .hint.ok { color: #15803d; }
+
+        .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 14px; }
+        .search { flex: 1 1 260px; padding: 10px 14px; border: 1px solid #d1d5db; border-radius: 10px; font-size: 14px; outline: none; }
+        .filters { display: flex; gap: 8px; }
+        .filter { border: 1px solid #d1d5db; background: #fff; color: #475569; padding: 9px 18px; border-radius: 10px; font-size: 14px; cursor: pointer; }
+        .filter.active { background: #4a90e2; border-color: #4a90e2; color: #fff; }
+
+        .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+        .card { background: #fff; border-radius: 14px; overflow: hidden; box-shadow: 0 1px 3px rgba(15,23,42,.08); display: flex; flex-direction: column; }
+        .photo-wrap { position: relative; height: 180px; background: #e2e8f0; display: flex; align-items: center; justify-content: center; }
+        .photo-wrap a { display: block; width: 100%; height: 100%; }
+        .photo-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .photo-empty { color: #64748b; font-size: 13px; }
+        .photo-wrap .badge { position: absolute; top: 10px; right: 10px; }
+        .badge.free { background: #f59e0b; }
+        .badge.taken { background: #10b981; }
+        .card-body { padding: 14px; }
+        .card-body h3 { font-size: 17px; margin-bottom: 10px; }
+        .row { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 4px 0; color: #475569; }
+        .row b { color: #0f172a; font-weight: 600; text-align: right; }
+        .taken-info { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #e2e8f0; }
+        .empty { color: #64748b; padding: 30px; text-align: center; background: #fff; border-radius: 14px; }
+        .footer { color: #64748b; font-size: 13px; margin-top: 16px; text-align: center; }
+        .cam-wrap {
+            position: relative; width: 100%; max-width: 560px; aspect-ratio: 4 / 3;
+            background: #0f172a; border-radius: 12px; overflow: hidden; margin-bottom: 12px;
+        }
+        #camPreview { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .cam-placeholder {
+            position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+            color: #94a3b8; font-size: 14px; background: #0f172a;
+        }
+        .shots { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+        .shots img { width: 72px; height: 54px; object-fit: cover; border-radius: 6px; border: 1px solid #cbd5e1; }
+        .user { display: flex; align-items: center; gap: 10px; }
+        .user .who { font-size: 13px; color: #475569; }
+        .btn.gray-outline { background: #fff; color: #475569; border: 1px solid #d1d5db; padding: 9px 16px; }
+        .banner {
+            display: none; margin-bottom: 16px; padding: 12px 16px; border-radius: 12px;
+            background: #fff7ed; color: #b45309; border: 1px solid #fed7aa; font-size: 13px;
+        }
+        .banner.show { display: block; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <header>
+        <div>
+            <h1>失物招领管理</h1>
+            <p class="sub">终端状态每 5 秒自动刷新 · 人脸库与物品记录来自服务端</p>
+        </div>
+        <div class="user">
+            <span class="who" id="userName">…</span>
+            <button id="refresh" class="refresh" type="button">刷新</button>
+            <button id="logoutBtn" class="btn gray-outline" type="button">退出登录</button>
+        </div>
+    </header>
+
+    <div class="banner" id="pwdBanner">当前仍在使用默认密码（admin / lostfound2026），请在服务端执行
+        <code>python set_password.py 新密码</code> 修改后重启服务。</div>
+
+    <section>
+        <div class="panel">
+            <h2>终端状态（点击柜子可远程开柜）</h2>
+            <div class="stats" id="termStats"></div>
+            <div class="term-grid" id="terminals"></div>
+            <div class="hint" id="termHint"></div>
+        </div>
+    </section>
+
+    <section>
+        <div class="panel">
+            <h2>人脸注册（摄像头自动拍照）</h2>
+            <div class="face-form">
+                <input id="faceName" type="text" placeholder="姓名，例如：张三">
+                <button id="camOpen" class="btn" type="button">打开摄像头</button>
+                <button id="camCapture" class="btn" type="button" disabled>自动采集并注册</button>
+                <span class="hint" id="faceHint"></span>
+            </div>
+            <div class="cam-wrap">
+                <video id="camPreview" autoplay playsinline muted></video>
+                <div class="cam-placeholder" id="camPlaceholder">摄像头未开启 —— 点「打开摄像头」</div>
+            </div>
+            <div class="shots" id="shots"></div>
+            <div class="face-form">
+                <span class="hint">或者上传照片：</span>
+                <input id="faceFile" type="file" accept="image/*" multiple>
+                <button id="faceUpload" class="btn gray" type="button">上传并注册</button>
+            </div>
+            <div class="faces" id="faces"></div>
+        </div>
+    </section>
+
+    <section>
+        <div class="panel">
+            <div class="toolbar">
+                <input id="search" class="search" type="search" placeholder="搜索柜号、终端、位置、存入人、取物人、时间…">
+                <div class="filters">
+                    <button class="filter active" data-filter="all" type="button">全部</button>
+                    <button class="filter" data-filter="free" type="button">未取</button>
+                    <button class="filter" data-filter="taken" type="button">已取</button>
+                </div>
+            </div>
+            <div class="cards" id="list"></div>
+            <div class="footer" id="footer"></div>
+        </div>
+    </section>
+</div>
+
+<script>
+    const state = { records: [], filter: "all", query: "", terminals: [] };
+
+    const listEl = document.getElementById("list");
+    const footerEl = document.getElementById("footer");
+    const searchEl = document.getElementById("search");
+    const termsEl = document.getElementById("terminals");
+    const termStatsEl = document.getElementById("termStats");
+    const termHintEl = document.getElementById("termHint");
+    const facesEl = document.getElementById("faces");
+    const faceHintEl = document.getElementById("faceHint");
+
+    async function apiFetch(url, options) {
+        const response = await fetch(url, Object.assign({ cache: "no-store" }, options || {}));
+        if (response.status === 401) {
+            location.href = "/login?next=" + encodeURIComponent(location.pathname);
+            throw new Error("未登录");
+        }
+        return response;
+    }
+
+    async function loadMe() {
+        try {
+            const response = await apiFetch("/api/me");
+            if (!response.ok) return;
+            const data = await response.json();
+            document.getElementById("userName").textContent = "当前用户：" + (data.user || "—");
+            if (data.default_password) {
+                document.getElementById("pwdBanner").classList.add("show");
+            }
+        } catch (error) {
+            /* 401 已跳转 */
+        }
+    }
+
+    function make(tag, className, text) {
+        const el = document.createElement(tag);
+        if (className) el.className = className;
+        if (text !== undefined) el.textContent = text;
+        return el;
+    }
+
+    function display(value) {
+        return value === null || value === undefined || value === "" ? "—" : String(value);
+    }
+
+    function isTaken(record) { return Boolean(record.take_time); }
+
+    // ---------------- 终端状态 ----------------
+    async function loadTerminals() {
+        try {
+            const response = await apiFetch("/api/terminals");
+            if (!response.ok) throw new Error("HTTP " + response.status);
+            const data = await response.json();
+            state.terminals = data.terminals || [];
+            renderTerminals(data);
+        } catch (error) {
+            termHintEl.className = "hint err";
+            termHintEl.textContent = "终端状态加载失败：" + error.message;
+        }
+    }
+
+    function renderTerminals(data) {
+        const online = state.terminals.filter(function (t) { return t.online; }).length;
+        termStatsEl.replaceChildren(
+            makeStat("终端总数", state.terminals.length),
+            makeStat("在线", online),
+            makeStat("离线", state.terminals.length - online)
+        );
+
+        termsEl.replaceChildren();
+        if (state.terminals.length === 0) {
+            termsEl.appendChild(make("div", "empty", "暂无终端，客户端启动后会自动注册"));
+        }
+
+        state.terminals.forEach(function (terminal) {
+            const card = make("div", "term");
+            const head = make("div", "term-head");
+            head.appendChild(make("span", "term-name", terminal.terminal_id));
+            head.appendChild(make("span", "badge " + (terminal.online ? "online" : "offline"),
+                terminal.online ? "在线" : "离线"));
+            card.appendChild(head);
+
+            const meta = make("div", "term-meta");
+            const seenText = terminal.last_seen
+                ? terminal.last_seen + "（" + terminal.seen_seconds_ago + " 秒前）"
+                : "从未上报";
+            meta.textContent =
+                "位置：" + display(terminal.location) +
+                (terminal.online ? "　最后心跳：" : "　最后心跳（离线前）：") + seenText +
+                (terminal.ip ? "　IP：" + terminal.ip : "");
+            if (!terminal.online) {
+                meta.appendChild(make("span", "stale", "　· 以下为最后一次上报的柜门状态"));
+            }
+            card.appendChild(meta);
+
+            const grid = make("div", "lockers");
+            const ids = Object.keys(terminal.lockers || {}).map(Number).sort(function (a, b) { return a - b; });
+            const lockerIds = ids.length ? ids : Array.from({ length: 12 }, function (_, i) { return i + 1; });
+            lockerIds.forEach(function (i) {
+                const item = (terminal.lockers || {})[String(i)] || {};
+                const occupied = Boolean(item.occupied);
+                const door = item.door || "unknown";
+                const doorClass = door === "open" ? " door-open" : " door-closed";
+                const btn = make("button", "locker" + (occupied ? " occupied" : "") + doorClass +
+                    (terminal.online ? "" : " door-offline"));
+                btn.type = "button";
+                btn.appendChild(make("b", "", i + " 号柜"));
+                btn.appendChild(make("span", "tag", occupied ? "有物品" : "空闲"));
+                btn.appendChild(make("span", "door", "柜门：" + ({
+                    open: "打开", closed: "关闭", unknown: "未知"
+                }[door] || "未知")));
+                btn.addEventListener("click", function () {
+                    openLocker(terminal, i, occupied);
+                });
+                grid.appendChild(btn);
+            });
+            card.appendChild(grid);
+            termsEl.appendChild(card);
+        });
+
+        const recent = (data.commands || []).slice(0, 5);
+        if (recent.length) {
+            termHintEl.className = "hint";
+            termHintEl.textContent = "最近指令：" + recent.map(function (cmd) {
+                return "#" + cmd.id + " " + cmd.terminal_id + " " + cmd.locker_id + "号柜 " +
+                    ({ pending: "待执行", sent: "已下发", done: "成功", failed: "失败" }[cmd.status] || cmd.status);
+            }).join("；");
+        } else {
+            termHintEl.textContent = "";
+        }
+    }
+
+    async function openLocker(terminal, lockerId, occupied) {
+        const tip = occupied
+            ? terminal.terminal_id + " 的 " + lockerId + " 号柜里有物品，仍要开柜吗？"
+            : "确认打开 " + terminal.terminal_id + " 的 " + lockerId + " 号柜？";
+        if (!window.confirm(tip)) return;
+        try {
+            const response = await apiFetch("/api/open-locker", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ terminal_id: terminal.terminal_id, locker_id: lockerId })
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || ("HTTP " + response.status));
+            termHintEl.className = "hint " + (data.online ? "ok" : "err");
+            termHintEl.textContent = data.message;
+            setTimeout(loadTerminals, 1500);
+        } catch (error) {
+            termHintEl.className = "hint err";
+            termHintEl.textContent = "开柜指令发送失败：" + error.message;
+        }
+    }
+
+    // ---------------- 人脸库 ----------------
+    async function loadFaces() {
+        facesEl.replaceChildren(make("span", "hint", "加载中…"));
+        try {
+            const response = await apiFetch("/api/faces");
+            if (!response.ok) throw new Error("HTTP " + response.status);
+            const faces = await response.json();
+            facesEl.replaceChildren();
+            if (!faces.length) {
+                facesEl.appendChild(make("span", "hint", "人脸库为空，请在上方注册"));
+                return;
+            }
+            faces.forEach(function (face) {
+                const item = make("div", "face-item");
+                item.appendChild(make("b", "", face.name));
+                item.appendChild(make("span", "hint", (face.samples ? face.samples + " 个特征" : "") +
+                    (face.created_at ? " · " + face.created_at : "")));
+                const del = make("button", "btn red", "删除");
+                del.type = "button";
+                del.addEventListener("click", function () { deleteFace(face); });
+                item.appendChild(del);
+                facesEl.appendChild(item);
+            });
+        } catch (error) {
+            facesEl.replaceChildren(make("span", "hint err", "加载失败：" + error.message));
+        }
+    }
+
+    let camStream = null;
+    const CAPTURE_COUNT = 6;      // 一次采集 6 帧
+    const CAPTURE_INTERVAL = 350; // 间隔 350ms，覆盖眨眼/微动
+
+    function faceHint(text, kind) {
+        faceHintEl.className = "hint" + (kind ? " " + kind : "");
+        faceHintEl.textContent = text || "";
+    }
+
+    async function openCamera() {
+        if (camStream) {
+            camStream.getTracks().forEach(function (t) { t.stop(); });
+            camStream = null;
+            document.getElementById("camPreview").srcObject = null;
+            document.getElementById("camPlaceholder").style.display = "flex";
+            document.getElementById("camOpen").textContent = "打开摄像头";
+            document.getElementById("camCapture").disabled = true;
+            faceHint("");
+            return;
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            faceHint("当前浏览器不支持摄像头，请改用上传照片", "err");
+            return;
+        }
+        try {
+            camStream = await navigator.mediaDevices.getUserMedia({
+                video: { width: { ideal: 960 }, height: { ideal: 720 }, facingMode: "user" },
+                audio: false
+            });
+            const video = document.getElementById("camPreview");
+            video.srcObject = camStream;
+            await video.play().catch(function () {});
+            document.getElementById("camPlaceholder").style.display = "none";
+            document.getElementById("camOpen").textContent = "关闭摄像头";
+            document.getElementById("camCapture").disabled = false;
+            faceHint("摄像头已就绪，正对镜头后点「自动采集并注册」");
+        } catch (error) {
+            faceHint("无法打开摄像头：" + error.message + "（可改用上传照片）", "err");
+        }
+    }
+
+    async function captureFrames(count) {
+        const video = document.getElementById("camPreview");
+        const canvas = document.getElementById("camCanvas") || document.createElement("canvas");
+        canvas.id = "camCanvas";
+        canvas.style.display = "none";
+        document.body.appendChild(canvas);
+        const ctx = canvas.getContext("2d");
+        const shotsEl = document.getElementById("shots");
+        shotsEl.replaceChildren();
+
+        const blobs = [];
+        for (let i = 0; i < count; i++) {
+            const w = video.videoWidth || 640;
+            const h = video.videoHeight || 480;
+            canvas.width = w;
+            canvas.height = h;
+            ctx.drawImage(video, 0, 0, w, h);
+            const blob = await new Promise(function (resolve) { canvas.toBlob(resolve, "image/jpeg", 0.9); });
+            if (blob) {
+                blobs.push(blob);
+                const img = document.createElement("img");
+                img.src = URL.createObjectURL(blob);
+                shotsEl.appendChild(img);
+            }
+            faceHint("已采集 " + blobs.length + " / " + count + " 帧…");
+            await new Promise(function (r) { setTimeout(r, CAPTURE_INTERVAL); });
+        }
+        return blobs;
+    }
+
+    async function submitFaces(name, blobs, fieldName) {
+        const form = new FormData();
+        form.append("name", name);
+        blobs.forEach(function (blob, i) {
+            form.append(fieldName, blob, "frame" + i + ".jpg");
+        });
+        const response = await apiFetch("/api/face-register", { method: "POST", body: form });
+        const data = await response.json().catch(function () { return {}; });
+        if (!response.ok) throw new Error(data.error || ("HTTP " + response.status));
+        return data;
+    }
+
+    async function captureRegister() {
+        const name = document.getElementById("faceName").value.trim();
+        if (!name) { faceHint("请先填写姓名", "err"); return; }
+        if (!camStream) { faceHint("请先打开摄像头", "err"); return; }
+
+        const button = document.getElementById("camCapture");
+        button.disabled = true;
+        try {
+            const blobs = await captureFrames(CAPTURE_COUNT);
+            if (!blobs.length) throw new Error("没有采集到画面");
+            faceHint("正在上传并提取特征（" + blobs.length + " 帧）…");
+            const data = await submitFaces(name, blobs, "images");
+            faceHint("注册成功：" + data.name + "，已保存 " + data.samples + " 组特征" +
+                (data.rejected ? "（" + data.rejected + " 帧未检测到人脸已跳过）" : ""), "ok");
+            document.getElementById("faceName").value = "";
+            loadFaces();
+        } catch (error) {
+            faceHint("注册失败：" + error.message, "err");
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    async function registerFace() {
+        const name = document.getElementById("faceName").value.trim();
+        const files = Array.from(document.getElementById("faceFile").files || []);
+        if (!name) { faceHint("请填写姓名", "err"); return; }
+        if (!files.length) { faceHint("请选择至少一张照片", "err"); return; }
+
+        const button = document.getElementById("faceUpload");
+        button.disabled = true;
+        faceHint("上传中（首次加载模型约需几秒）…");
+        try {
+            const data = await submitFaces(name, files, "images");
+            faceHint("注册成功：" + data.name + "，已保存 " + data.samples + " 组特征", "ok");
+            document.getElementById("faceName").value = "";
+            document.getElementById("faceFile").value = "";
+            loadFaces();
+        } catch (error) {
+            faceHint("注册失败：" + error.message, "err");
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    async function deleteFace(face) {
+        if (!window.confirm("确认删除人脸「" + face.name + "」？")) return;
+        try {
+            const response = await apiFetch("/api/faces/" + encodeURIComponent(face.id), { method: "DELETE" });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || ("HTTP " + response.status));
+            loadFaces();
+        } catch (error) {
+            faceHintEl.className = "hint err";
+            faceHintEl.textContent = "删除失败：" + error.message;
+        }
+    }
+
+    // ---------------- 物品记录 ----------------
+    function addRow(parent, label, value) {
+        const row = make("div", "row");
+        row.appendChild(make("span", "", label));
+        row.appendChild(make("b", "", display(value)));
+        parent.appendChild(row);
+    }
+
+    function buildCard(record) {
+        const card = make("article", "card");
+        const photo = make("div", "photo-wrap");
+        if (record.photo_name) {
+            const link = document.createElement("a");
+            link.href = "/images/" + encodeURIComponent(record.photo_name);
+            link.target = "_blank";
+            link.rel = "noopener";
+            const img = document.createElement("img");
+            img.loading = "lazy";
+            img.alt = "物品照片";
+            img.src = "/images/" + encodeURIComponent(record.photo_name);
+            img.addEventListener("error", function () {
+                img.remove();
+                photo.appendChild(make("div", "photo-empty", "图片无法加载"));
+            });
+            link.appendChild(img);
+            photo.appendChild(link);
+        } else {
+            photo.appendChild(make("div", "photo-empty", "无照片"));
+        }
+        photo.appendChild(make("span", "badge " + (isTaken(record) ? "taken" : "free"),
+            isTaken(record) ? "已取" : "未取"));
+        card.appendChild(photo);
+
+        const body = make("div", "card-body");
+        body.appendChild(make("h3", "", display(record.locker_id) + " 号柜"));
+        addRow(body, "终端", record.terminal_id);
+        addRow(body, "位置", record.terminal_location);
+        if (record.store_name) addRow(body, "存入人", record.store_name);
+        addRow(body, "存入时间", record.store_time);
+        if (isTaken(record)) {
+            const taken = make("div", "taken-info");
+            addRow(taken, "取物人", record.taker_name);
+            addRow(taken, "取物时间", record.take_time);
+            body.appendChild(taken);
+        }
+        card.appendChild(body);
+        return card;
+    }
+
+    function makeStat(label, value) {
+        const box = make("div", "stat");
+        box.appendChild(make("span", "", label));
+        box.appendChild(make("b", "", String(value)));
+        return box;
+    }
+
+    function visibleRecords() {
+        const query = state.query.trim().toLowerCase();
+        return state.records.filter(function (record) {
+            const taken = isTaken(record);
+            if (state.filter === "free" && taken) return false;
+            if (state.filter === "taken" && !taken) return false;
+            if (!query) return true;
+            const haystack = [record.id, record.locker_id, record.terminal_id, record.terminal_location,
+            record.store_name,
+                record.taker_name, record.store_time, record.take_time]
+                .map(function (v) { return String(v === null || v === undefined ? "" : v); });
+            return haystack.some(function (text) { return text.toLowerCase().includes(query); });
+        });
+    }
+
+    function renderRecords() {
+        listEl.replaceChildren();
+        const records = visibleRecords();
+        if (records.length === 0) {
+            listEl.appendChild(make("div", "empty",
+                state.records.length === 0 ? "暂无记录" : "没有符合条件的记录"));
+        } else {
+            records.forEach(function (record) { listEl.appendChild(buildCard(record)); });
+        }
+        footerEl.textContent = "显示 " + records.length + " / " + state.records.length + " 条记录";
+    }
+
+    async function loadRecords() {
+        try {
+            const response = await apiFetch("/get_data");
+            if (!response.ok) throw new Error("HTTP " + response.status);
+            const data = await response.json();
+            if (!Array.isArray(data)) throw new Error("返回数据格式不正确");
+            state.records = data;
+            renderRecords();
+        } catch (error) {
+            listEl.replaceChildren(make("div", "empty", "加载失败：" + error.message));
+            footerEl.textContent = "";
+        }
+    }
+
+    function loadAll() {
+        loadTerminals();
+        loadRecords();
+        loadFaces();
+    }
+
+    document.getElementById("refresh").addEventListener("click", loadAll);
+    document.getElementById("faceUpload").addEventListener("click", registerFace);
+    document.getElementById("camOpen").addEventListener("click", openCamera);
+    document.getElementById("camCapture").addEventListener("click", captureRegister);
+
+    searchEl.addEventListener("input", function (event) {
+        state.query = event.target.value;
+        renderRecords();
+    });
+
+    document.querySelectorAll(".filter").forEach(function (button) {
+        button.addEventListener("click", function () {
+            document.querySelectorAll(".filter").forEach(function (item) { item.classList.remove("active"); });
+            button.classList.add("active");
+            state.filter = button.dataset.filter;
+            renderRecords();
+        });
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", async function () {
+        await fetch("/logout", { method: "POST" });
+        location.href = "/login";
+    });
+
+    loadMe();
+    loadAll();
+    setInterval(loadTerminals, 5000);   // 终端状态实时刷新
+</script>
+</body>
+</html>

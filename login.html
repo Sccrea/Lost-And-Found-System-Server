@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>登录 · 失物招领管理</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+            background: linear-gradient(135deg, #e8f0fb 0%, #f1f5f9 45%, #e6f4ee 100%);
+            min-height: 100vh; display: flex; align-items: center; justify-content: center;
+            color: #1f2937; padding: 24px;
+        }
+        .card {
+            width: 100%; max-width: 380px; background: #fff; border-radius: 18px;
+            padding: 34px 30px; box-shadow: 0 18px 45px rgba(15, 23, 42, .12);
+        }
+        .logo {
+            width: 54px; height: 54px; border-radius: 16px; margin: 0 auto 16px;
+            background: linear-gradient(135deg, #4a90e2, #357abd);
+            display: flex; align-items: center; justify-content: center;
+            color: #fff; font-size: 26px; font-weight: 700;
+        }
+        h1 { font-size: 20px; text-align: center; margin-bottom: 6px; }
+        .sub { text-align: center; color: #64748b; font-size: 13px; margin-bottom: 24px; }
+        label { display: block; font-size: 13px; color: #475569; margin-bottom: 6px; }
+        input {
+            width: 100%; padding: 12px 14px; border: 1px solid #d1d5db; border-radius: 10px;
+            font-size: 15px; outline: none; margin-bottom: 16px; background: #fff;
+        }
+        input:focus { border-color: #4a90e2; box-shadow: 0 0 0 3px rgba(74, 144, 226, .15); }
+        button {
+            width: 100%; border: 0; border-radius: 10px; padding: 12px;
+            background: #4a90e2; color: #fff; font-size: 15px; cursor: pointer;
+        }
+        button:hover { background: #357abd; }
+        button:disabled { opacity: .65; cursor: not-allowed; }
+        .error {
+            display: none; margin-bottom: 14px; padding: 10px 12px; border-radius: 10px;
+            background: #fef2f2; color: #dc2626; font-size: 13px;
+        }
+        .error.show { display: block; }
+        .tip { margin-top: 18px; font-size: 12px; color: #94a3b8; text-align: center; line-height: 1.7; }
+    </style>
+</head>
+<body>
+<div class="card">
+    <div class="logo">失</div>
+    <h1>失物招领管理后台</h1>
+    <p class="sub">请登录后查看终端状态与物品记录</p>
+
+    <div class="error" id="error"></div>
+
+    <form id="form">
+        <label for="username">用户名</label>
+        <input id="username" name="username" autocomplete="username" placeholder="admin" required>
+        <label for="password">密码</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" placeholder="请输入密码" required>
+        <button id="submit" type="submit">登录</button>
+    </form>
+
+    <p class="tip">仅限管理员使用 · 登录状态保持 12 小时</p>
+</div>
+
+<script>
+    const form = document.getElementById("form");
+    const errorEl = document.getElementById("error");
+    const submitEl = document.getElementById("submit");
+
+    function showError(message) {
+        errorEl.textContent = message;
+        errorEl.classList.add("show");
+    }
+
+    form.addEventListener("submit", async function (event) {
+        event.preventDefault();
+        errorEl.classList.remove("show");
+        submitEl.disabled = true;
+        submitEl.textContent = "登录中…";
+
+        try {
+            const response = await fetch("/login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    username: document.getElementById("username").value.trim(),
+                    password: document.getElementById("password").value
+                })
+            });
+            const data = await response.json().catch(function () { return {}; });
+            if (!response.ok) throw new Error(data.error || ("登录失败（HTTP " + response.status + "）"));
+            const next = new URLSearchParams(location.search).get("next") || "/";
+            location.href = next.startsWith("/") ? next : "/";
+        } catch (error) {
+            showError(error.message);
+            submitEl.disabled = false;
+            submitEl.textContent = "登录";
+        }
+    });
+</script>
+</body>
+</html>
