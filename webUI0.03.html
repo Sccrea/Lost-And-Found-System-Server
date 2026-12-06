@@ -38,7 +38,7 @@
         .badge.online { background: #22c55e; }
         .badge.offline { background: #94a3b8; }
         .term-meta { color: #64748b; font-size: 12px; margin-bottom: 10px; line-height: 1.6; }
-        .lockers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+        .lockers { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
         .locker .door { display: block; font-size: 12px; margin-top: 2px; }
         .locker.door-open { background: #fff7ed; border-color: #fdba74; color: #b45309; }
         .locker.door-open .tag, .locker.door-open b { color: #b45309; }
@@ -274,7 +274,7 @@
 
             const grid = make("div", "lockers");
             const ids = Object.keys(terminal.lockers || {}).map(Number).sort(function (a, b) { return a - b; });
-            const lockerIds = ids.length ? ids : [1, 2, 3, 4, 5, 6, 7, 8];
+            const lockerIds = ids.length ? ids : Array.from({ length: 12 }, function (_, i) { return i + 1; });
             lockerIds.forEach(function (i) {
                 const item = (terminal.lockers || {})[String(i)] || {};
                 const occupied = Boolean(item.occupied);

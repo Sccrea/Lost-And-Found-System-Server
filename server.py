@@ -288,7 +288,7 @@ def api_get_lockers():
     except Exception:
         locker_ids = None
     if not isinstance(locker_ids, list) or not locker_ids:
-        locker_ids = list(range(1, 9))
+        locker_ids = list(range(1, 13))
     try:
         states = json.loads(status_row[1]) if status_row and status_row[1] else {}
     except Exception:
@@ -595,7 +595,7 @@ def api_terminals():
         except Exception:
             state_map = {}
         if not isinstance(locker_list, list) or not locker_list:
-            locker_list = list(range(1, 9))
+            locker_list = list(range(1, 13))
         if not isinstance(state_map, dict):
             state_map = {}
 
@@ -630,7 +630,7 @@ def api_terminals():
             'last_seen': None,
             'seen_seconds_ago': None,
             'ip': None,
-            'lockers': {str(i): occupied.get(terminal_id, {}).get(i) for i in range(1, 9)},
+            'lockers': {str(i): occupied.get(terminal_id, {}).get(i) for i in range(1, 13)},
         })
 
     terminals.sort(key=lambda item: (not item['online'], str(item['terminal_id'])))
