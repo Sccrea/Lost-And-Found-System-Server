@@ -138,7 +138,9 @@ def init_db():
             terminal_id TEXT PRIMARY KEY,
             location TEXT,
             last_seen TEXT,
-            ip TEXT
+            ip TEXT,
+            lockers TEXT,
+            locker_states TEXT
         )
     ''')
     c.execute('''
@@ -161,6 +163,17 @@ def init_db():
         if 'store_name' not in columns:
             c.execute("ALTER TABLE item_records ADD COLUMN store_name TEXT")
             print("数据库迁移：item_records 增加 store_name 列")
+    except Exception as exc:
+        print("数据库迁移失败（忽略）：", exc)
+
+    # 老库补列：终端上报的柜门列表与开关状态
+    try:
+        c.execute("PRAGMA table_info(terminal_status)")
+        columns = {row[1] for row in c.fetchall()}
+        for column in ('lockers', 'locker_states'):
+            if column not in columns:
+                c.execute("ALTER TABLE terminal_status ADD COLUMN %s TEXT" % column)
+                print("数据库迁移：terminal_status 增加 %s 列" % column)
     except Exception as exc:
         print("数据库迁移失败（忽略）：", exc)
 
@@ -262,10 +275,32 @@ def api_get_lockers():
     rows = cursor.fetchall()
     conn.close()
 
-    # 构建返回数据：8 个柜子，status 0=空闲 1=已用；同一个柜子有多条记录时取最新一条
-    lockers = {i: {'status': 0, 'terminal_id': None, 'photo_name': None,
-                   'store_time': None, 'record_id': None, 'store_name': None}
-               for i in range(1, 9)}
+    # 该终端上报的柜门列表（未上报则退回 1..8）与柜门开关状态
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("SELECT lockers, locker_states FROM terminal_status WHERE terminal_id = ?",
+              (terminal_id,))
+    status_row = c.fetchone()
+    conn.close()
+
+    try:
+        locker_ids = json.loads(status_row[0]) if status_row and status_row[0] else None
+    except Exception:
+        locker_ids = None
+    if not isinstance(locker_ids, list) or not locker_ids:
+        locker_ids = list(range(1, 9))
+    try:
+        states = json.loads(status_row[1]) if status_row and status_row[1] else {}
+    except Exception:
+        states = {}
+    if not isinstance(states, dict):
+        states = {}
+
+    # 构建返回数据：status 0=空闲 1=已用；同一个柜子有多条记录时取最新一条
+    lockers = {int(i): {'status': 0, 'terminal_id': None, 'photo_name': None,
+                        'store_time': None, 'record_id': None, 'store_name': None,
+                        'door': states.get(str(i), 'unknown')}
+               for i in locker_ids}
     for locker_id, row_terminal, photo_name, store_time, record_id, store_name in rows:
         slot = lockers.get(locker_id)
         if slot is None or slot['status'] == 1:
@@ -464,16 +499,23 @@ def api_heartbeat():
         return jsonify({'error': '缺少 terminal_id'}), 400
 
     location = data.get('location')
+    lockers = data.get('lockers')
+    locker_states = data.get('locker_states')
+    lockers_json = json.dumps(lockers, ensure_ascii=False) if isinstance(lockers, list) else None
+    states_json = json.dumps(locker_states, ensure_ascii=False) if isinstance(locker_states, dict) else None
+
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("""
-        INSERT INTO terminal_status (terminal_id, location, last_seen, ip)
-        VALUES (?, ?, datetime('now', 'localtime'), ?)
+        INSERT INTO terminal_status (terminal_id, location, last_seen, ip, lockers, locker_states)
+        VALUES (?, ?, datetime('now', 'localtime'), ?, ?, ?)
         ON CONFLICT(terminal_id) DO UPDATE SET
             location = COALESCE(excluded.location, terminal_status.location),
             last_seen = excluded.last_seen,
-            ip = excluded.ip
-    """, (terminal_id, location, request.remote_addr))
+            ip = excluded.ip,
+            lockers = COALESCE(excluded.lockers, terminal_status.lockers),
+            locker_states = COALESCE(excluded.locker_states, terminal_status.locker_states)
+    """, (terminal_id, location, request.remote_addr, lockers_json, states_json))
 
     c.execute("SELECT id, locker_id, action FROM locker_commands "
               "WHERE terminal_id = ? AND status = 'pending' ORDER BY id", (terminal_id,))
@@ -516,7 +558,8 @@ def api_terminals():
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
 
-    c.execute("SELECT terminal_id, location, last_seen, ip FROM terminal_status")
+    c.execute("SELECT terminal_id, location, last_seen, ip, lockers, locker_states "
+              "FROM terminal_status")
     status_rows = c.fetchall()
 
     c.execute("SELECT terminal_id, location, created_at FROM terminals")
@@ -539,9 +582,33 @@ def api_terminals():
 
     terminals = []
     seen = set()
-    for terminal_id, location, last_seen, ip in status_rows:
+    for terminal_id, location, last_seen, ip, lockers_json, states_json in status_rows:
         seen.add(terminal_id)
         online, age = _terminal_is_online(last_seen)
+
+        try:
+            locker_list = json.loads(lockers_json) if lockers_json else None
+        except Exception:
+            locker_list = None
+        try:
+            state_map = json.loads(states_json) if states_json else {}
+        except Exception:
+            state_map = {}
+        if not isinstance(locker_list, list) or not locker_list:
+            locker_list = list(range(1, 9))
+        if not isinstance(state_map, dict):
+            state_map = {}
+
+        lockers = {}
+        for locker_id in locker_list:
+            item = occupied.get(terminal_id, {}).get(int(locker_id))
+            lockers[str(locker_id)] = {
+                'occupied': bool(item),
+                'photo_name': (item or {}).get('photo_name'),
+                'store_time': (item or {}).get('store_time'),
+                'door': state_map.get(str(locker_id), 'unknown'),
+            }
+
         terminals.append({
             'terminal_id': terminal_id,
             'location': location or known.get(terminal_id, {}).get('location'),
@@ -549,7 +616,7 @@ def api_terminals():
             'last_seen': last_seen,
             'seen_seconds_ago': age,
             'ip': ip,
-            'lockers': {str(i): occupied.get(terminal_id, {}).get(i) for i in range(1, 9)},
+            'lockers': lockers,
         })
 
     # 注册过但从未心跳的终端也列出来（离线）

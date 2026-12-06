@@ -39,6 +39,11 @@
         .badge.offline { background: #94a3b8; }
         .term-meta { color: #64748b; font-size: 12px; margin-bottom: 10px; line-height: 1.6; }
         .lockers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+        .locker .door { display: block; font-size: 12px; margin-top: 2px; }
+        .locker.door-open { background: #fff7ed; border-color: #fdba74; color: #b45309; }
+        .locker.door-open .tag, .locker.door-open b { color: #b45309; }
+        .locker.door-closed.door-offline { opacity: .65; }
+        .term-meta .stale { color: #b45309; }
         .locker {
             border: 1px solid #cbd5e1; border-radius: 10px; padding: 8px 6px; background: #f8fafc;
             font-size: 12px; cursor: pointer; text-align: center; transition: .15s;
@@ -255,26 +260,39 @@
             card.appendChild(head);
 
             const meta = make("div", "term-meta");
+            const seenText = terminal.last_seen
+                ? terminal.last_seen + "（" + terminal.seen_seconds_ago + " 秒前）"
+                : "从未上报";
             meta.textContent =
                 "位置：" + display(terminal.location) +
-                "　最后心跳：" + (terminal.last_seen
-                    ? terminal.last_seen + "（" + terminal.seen_seconds_ago + " 秒前）"
-                    : "从未上报") +
+                (terminal.online ? "　最后心跳：" : "　最后心跳（离线前）：") + seenText +
                 (terminal.ip ? "　IP：" + terminal.ip : "");
+            if (!terminal.online) {
+                meta.appendChild(make("span", "stale", "　· 以下为最后一次上报的柜门状态"));
+            }
             card.appendChild(meta);
 
             const grid = make("div", "lockers");
-            for (let i = 1; i <= 8; i++) {
-                const item = terminal.lockers ? terminal.lockers[String(i)] : null;
-                const btn = make("button", "locker" + (item ? " occupied" : ""));
+            const ids = Object.keys(terminal.lockers || {}).map(Number).sort(function (a, b) { return a - b; });
+            const lockerIds = ids.length ? ids : [1, 2, 3, 4, 5, 6, 7, 8];
+            lockerIds.forEach(function (i) {
+                const item = (terminal.lockers || {})[String(i)] || {};
+                const occupied = Boolean(item.occupied);
+                const door = item.door || "unknown";
+                const doorClass = door === "open" ? " door-open" : " door-closed";
+                const btn = make("button", "locker" + (occupied ? " occupied" : "") + doorClass +
+                    (terminal.online ? "" : " door-offline"));
                 btn.type = "button";
                 btn.appendChild(make("b", "", i + " 号柜"));
-                btn.appendChild(make("span", "tag", item ? "有物品" : "空闲"));
+                btn.appendChild(make("span", "tag", occupied ? "有物品" : "空闲"));
+                btn.appendChild(make("span", "door", "柜门：" + ({
+                    open: "打开", closed: "关闭", unknown: "未知"
+                }[door] || "未知")));
                 btn.addEventListener("click", function () {
-                    openLocker(terminal, i, Boolean(item));
+                    openLocker(terminal, i, occupied);
                 });
                 grid.appendChild(btn);
-            }
+            });
             card.appendChild(grid);
             termsEl.appendChild(card);
         });
